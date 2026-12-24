@@ -55,6 +55,7 @@ FEATURE_ENGINEER_REGISTRY: dict[ModelName, type[BaseFeatureEngineer]] = {
     # Simple models that only need basic features
     "AVG": AVGFeatureEngineer,
     "MOVING-AVG": AVGFeatureEngineer,
+    "Sixteen": AVGFeatureEngineer,
     "RMSE-BINS-EXPLOIT": RMSEBinsExploitFeatureEngineer,
 }
 

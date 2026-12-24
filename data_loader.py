@@ -19,7 +19,9 @@ def read_revlogs(config: Config, user_id: int) -> pd.DataFrame:
         columns = ["card_id", "rating", "elapsed_days"]
         if config.use_secs_intervals:
             columns.append("elapsed_seconds")
-        if config.lstm_use_duration and config.model_name in ("LSTM", "GRU"):
+        if config.model_name == "Sixteen" or (
+            config.lstm_use_duration and config.model_name in ("LSTM", "GRU")
+        ):
             columns.append("duration")
     return pd.read_parquet(
         config.data_path / "revlogs" / f"{user_id=}", columns=columns

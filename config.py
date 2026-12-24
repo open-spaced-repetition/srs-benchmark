@@ -38,6 +38,7 @@ ModelName = Literal[
     "AVG",
     "RMSE-BINS-EXPLOIT",
     "MOVING-AVG",
+    "Sixteen",
     "90%",
     "LogisticRegression",
     "SBD",
@@ -252,6 +253,20 @@ class Config:
         if self.model_name not in get_args(ModelName):
             raise ValueError(
                 f"Model name '{self.model_name}' must be one of {get_args(ModelName)}"
+            )
+
+        if self.model_name == "Sixteen" and (
+            not self.include_short_term
+            or not self.use_secs_intervals
+            or self.no_train_same_day
+            or self.train_equals_test
+            or self.use_recency_weighting
+            or self.default_params
+            or self.partitions != "none"
+        ):
+            raise ValueError(
+                "Sixteen uses one online model per user with --short --secs. "
+                "Use --equalize_test_with_non_secs for the cross-day test set."
             )
 
         # Path for fsrs_optimizer (used for dynamic import)

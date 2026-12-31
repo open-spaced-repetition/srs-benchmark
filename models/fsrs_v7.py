@@ -12,17 +12,83 @@ from models.fsrs_v7_interval_penalty import fsrs7_interval_growth_penalty
 #   scheduling penalty 1 penalizes huge interval growth for non-same-day reviews
 #   scheduling penalty 2 penalizes short (<10 minutes) intervals at 99% DR
 #   L2 penalty penalizes deviation from the default parameters
-# The schedule penalties are OFF by default (config.sched_penalties); only the L2 prior is
-# active in the default training path. (Matches the Rust compute_parameters, where
-# enable_sched_penalties defaults to false and only L2 regularization is always on.)
+# The schedule penalties are OFF by default (config.sched_penalties). The L2 prior is off
+# too: the anchored weight decay in the FSRS7Optimizer (wd = 8e-4) does that job now.
+# (Matches the Rust compute_parameters, where the L2 weight defaults to 0 and the
+# decoupled decay toward the initial parameters is the regulariser.)
 PENALTY_W_1 = 0.5
 PENALTY_W_2 = 0.0015
-PENALTY_W_L2 = 0.3333
+PENALTY_W_L2 = 0.0
 
 # Memory-state clamp bounds (model.rs S_MIN/S_MAX, D_MIN/D_MAX).
 S_MAX = 36500.0
 D_MIN = 1.0
 D_MAX = 10.0
+
+
+class FSRS7Optimizer(torch.optim.Optimizer):
+    """NAdam (Nesterov lookahead) with a decoupled weight decay toward the initial
+    parameters, matching the fsrs-rs optimizer in training.rs (compute_parameters_raw):
+
+        m = b1*m + (1-b1)*g
+        v = b2*v + (1-b2)*g^2
+        m_hat = b1*m/(1-b1^(t+1)) + (1-b1)*g/(1-b1^t)
+        v_hat = v/(1-b2^t)
+        w <- w - lr * m_hat/(sqrt(v_hat) + eps) - lr * decay_k * (w - init_w)
+
+    `decay_k` is the per-parameter decay rate wd / sigma^2 (see FSRS7._l2_sigma), so the
+    four initial-stability parameters (sigma = 9999) are left alone and the rest are pulled
+    toward their initial values.
+    """
+
+    def __init__(
+        self,
+        params,
+        lr: float,
+        betas: tuple[float, float],
+        decay_k: Tensor,
+        init_w: Tensor,
+        eps: float = 1e-8,
+    ):
+        super().__init__(params, dict(lr=lr, betas=betas, eps=eps))
+        self.decay_k = decay_k
+        self.init_w = init_w
+
+    @torch.no_grad()
+    def step(self, closure=None):
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
+        for group in self.param_groups:
+            lr = group["lr"]
+            beta1, beta2 = group["betas"]
+            eps = group["eps"]
+            f1 = 1.0 - beta1
+            f2 = 1.0 - beta2
+            for p in group["params"]:
+                g = p.grad
+                if g is None:
+                    continue
+                state = self.state[p]
+                if "m" not in state:
+                    state["t"] = 0
+                    state["m"] = torch.zeros_like(p)
+                    state["v"] = torch.zeros_like(p)
+                state["t"] += 1
+                t = state["t"]
+                m, v = state["m"], state["v"]
+                m.mul_(beta1).add_(g, alpha=f1)
+                v.mul_(beta2).addcmul_(g, g, value=f2)
+                m_hat = m / (1.0 - beta1 ** (t + 1)) * beta1 + g / (1.0 - beta1**t) * f1
+                v_hat = v / (1.0 - beta2**t)
+                w = p.data
+                p.data = (
+                    w
+                    - lr * (m_hat / (v_hat.sqrt() + eps))
+                    - lr * self.decay_k * (w - self.init_w)
+                )
+        return loss
 
 
 class FSRS7ParameterClipper(FSRS6ParameterClipper):
@@ -77,10 +143,16 @@ class FSRS7(FSRS6):
     Other flags that can be used with FSRS-7: --two_buttons
     """
 
-    n_epoch: int = 9
-    batch_size: int = 512
-    lr: float = 0.0118
-    betas: tuple = (0.70, 0.98)  # this is for Adam, default is (0.9, 0.999)
+    # Hyperparameters of the fsrs-rs optimizer (2026-12 tuning, see
+    # https://github.com/Expertium/fsrs-rs-speed-autoresearch): NAdam with bias-corrected
+    # lookahead, lr 0.024, batch 192, at most 400 optimizer steps per user (inside the
+    # 256-epoch cap) and a decoupled weight decay of 8e-4 toward the initial parameters.
+    n_epoch: int = 256
+    max_steps: int = 400
+    batch_size: int = 192
+    lr: float = 0.024
+    betas: tuple = (0.70, 0.98)  # this is for Adam/NAdam, default is (0.9, 0.999)
+    wd: float = 8e-4
 
     # Default parameter tuner and hyperparameter tuner can be found in
     # https://github.com/Expertium/fsrs-rs-speed-autoresearch
@@ -171,6 +243,17 @@ class FSRS7(FSRS6):
             ]
         ).to(self.config.device)
         self._zero_penalty = torch.zeros([], device=self.config.device)
+
+    def get_optimizer(
+        self, lr: float, wd: float, betas: tuple = (0.9, 0.999)
+    ) -> torch.optim.Optimizer:
+        return FSRS7Optimizer(
+            self.parameters(),
+            lr=lr,
+            betas=betas,
+            decay_k=wd / torch.square(self._l2_sigma),
+            init_w=self.init_w_tensor,
+        )
 
     def short_component_recall(self, t: Tensor, s_short: Tensor) -> Tensor:
         """Short-term recall component r1, driven by the short-term S (decay

@@ -123,6 +123,10 @@ class Trainer:
         self.betas = getattr(self.model, "betas", (0.9, 0.999))
         self.max_seq_len = max_seq_len
         self.n_epoch = self.model.n_epoch
+        # Optional per-user step budget (FSRS-7): training stops after max_steps optimizer
+        # steps even when the epoch loop would continue, and the cosine schedule spans the
+        # steps that are actually taken.
+        self.max_steps = getattr(self.model, "max_steps", None)
 
         # Build datasets
         self.build_dataset(self.model.filter_training_data(train_set), test_set)
@@ -133,10 +137,13 @@ class Trainer:
         )
 
         # Setup scheduler
+        total_steps = self.train_data_loader.batch_nums * self.n_epoch
+        if self.max_steps is not None:
+            total_steps = min(total_steps, self.max_steps)
         self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             # pyrefly: ignore [bad-argument-type]
             self.optimizer,
-            T_max=self.train_data_loader.batch_nums * self.n_epoch,
+            T_max=total_steps,
         )
 
         self.avg_train_losses: list[float] = []
@@ -173,6 +180,7 @@ class Trainer:
         # shuffle=False (no generator draw) and never touches the optimizer/scheduler,
         # so the BatchLoader RNG sequence and weight updates are identical either way.
         keep_final_epoch = config.model_name == "FSRS-7"
+        steps_left = float("inf") if self.max_steps is None else self.max_steps
 
         for k in range(self.n_epoch):
             if not keep_final_epoch:
@@ -202,6 +210,12 @@ class Trainer:
 
                 # Apply model-specific parameter constraints (clipper)
                 self.model.apply_parameter_clipper()
+
+                steps_left -= 1
+                if steps_left <= 0:
+                    break
+            if steps_left <= 0:
+                break
 
         if keep_final_epoch:
             # Keep the parameters as they are after the final epoch of training.

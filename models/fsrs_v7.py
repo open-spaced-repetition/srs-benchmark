@@ -55,6 +55,7 @@ class FSRS7Optimizer(torch.optim.Optimizer):
         self.init_w = init_w
 
     @torch.no_grad()
+    # pyrefly: ignore [bad-override]
     def step(self, closure=None):
         loss = None
         if closure is not None:

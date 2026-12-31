@@ -50,7 +50,7 @@ class FSRS7Optimizer(torch.optim.Optimizer):
         init_w: Tensor,
         eps: float = 1e-8,
     ):
-        super().__init__(params, dict(lr=lr, betas=betas, eps=eps))
+        super().__init__(params, {"lr": lr, "betas": betas, "eps": eps})
         self.decay_k = decay_k
         self.init_w = init_w
 

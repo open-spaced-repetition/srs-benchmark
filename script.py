@@ -25,6 +25,7 @@ from model_processors import (
     fsrs_one_step,
     moving_avg,
     process_fsrs_rs,
+    process_sixteen,
     process_untrainable,
     rmse_bins_exploit,
 )
@@ -452,7 +453,10 @@ def process(user_id: int, device_id: int | None = None) -> tuple[dict, str | Non
     plt.close("all")
     _configure_process_device(device_id)
 
-    # Load data once for all models
+    if config.model_name == "Sixteen":
+        return process_sixteen(user_id, config)
+
+    # Load data once for all remaining models
     data_loader = UserDataLoader(config)
     dataset = data_loader.load_user_data(user_id)
 

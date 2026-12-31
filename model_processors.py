@@ -12,11 +12,14 @@ import pandas as pd
 from sklearn.model_selection import TimeSeriesSplit
 
 from config import Config
+from data_loader import read_revlogs
+from features import create_features
 from models.ebisu import Ebisu
 from models.fsrs_rs import FSRSRsBackend
 from models.fsrs_v6 import FSRS6
 from models.fsrs_v6_one_step import FSRS_one_step
 from models.rmse_bins_exploit import RMSEBinsExploit
+from models.sixteen import Sixteen
 from models.sm2 import sm2
 from models.trainable import TrainableModel
 from utils import Collection, evaluate, get_bin, save_evaluation_file
@@ -121,6 +124,40 @@ def rmse_bins_exploit(
     save_evaluation_file(user_id, save_tmp_df, config)
     stats, raw = evaluate(y, p, save_tmp_df, config.model_name, user_id, config)
     return stats, raw
+
+
+def process_sixteen(user_id: int, config: Config) -> tuple[dict, str | None]:
+    """Replay the full stream once. Folds select scores, never model updates."""
+    reviews = read_revlogs(config, user_id)
+    if config.two_buttons:
+        reviews["rating"] = reviews["rating"].replace({2: 3, 4: 3})
+
+    # Attach predictions before filtering so even unscored events update history.
+    model = Sixteen()
+    columns = ["card_id", "elapsed_days", "elapsed_seconds", "rating", "duration"]
+    rows = reviews[columns].itertuples(index=False, name=None)
+    reviews["p"] = np.fromiter(
+        (model.review(*row) for row in rows), dtype=float, count=len(reviews)
+    )
+    dataset = create_features(reviews, config)
+    if config.equalize_test_with_non_secs:
+        masks = [f"{i}_test" for i in range(config.n_splits)]
+        test = dataset[dataset[masks].any(axis=1)]
+    else:
+        splits = TimeSeriesSplit(n_splits=config.n_splits).split(dataset)
+        test = dataset.take(np.concatenate([idx for _, idx in splits]))
+    if config.no_test_same_day:
+        test = test[test["elapsed_days"] > 0]
+
+    save_evaluation_file(user_id, test, config)
+    return evaluate(
+        test["y"].tolist(),
+        test["p"].tolist(),
+        test,
+        config.get_evaluation_file_name(),
+        user_id,
+        config,
+    )
 
 
 def moving_avg(

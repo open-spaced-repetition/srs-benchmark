@@ -199,11 +199,6 @@ if __name__ == "__main__":
                 34,
                 "IL, FIL, G, SR",
             ),
-            (
-                "FSRS-7-short-secs-recency-equalize_test_with_non_secs-100epochs",
-                34,
-                "FIL, G, SR",
-            ),
             ("FSRS-7-short-secs-recency-equalize_test_with_non_secs", 34, "FIL, G, SR"),
             (
                 "SBD-short-secs-recency-equalize_test_with_non_secs",
@@ -270,7 +265,6 @@ if __name__ == "__main__":
             ("LSTM-short-secs-duration", 8869, "FIL, G, SR, AT"),
             ("GRU-short-secs", 503, "FIL, G, SR"),
             ("LogisticRegression-short-secs-recency", 34, "IL, FIL, G, SR"),
-            ("FSRS-7-short-secs-recency-100epochs", 34, "FIL, G, SR"),
             ("FSRS-7-short-secs-recency", 34, "FIL, G, SR"),
             ("SBD-short-secs-recency", 7, "FIL, G, SR"),
             ("FSRS-7-sched_penalties-short-secs-recency", 34, "FIL, G, SR"),
@@ -345,8 +339,6 @@ if __name__ == "__main__":
         "FSRS-7-short-secs-deck": "FSRS-7 deck",
         "FSRS-7-default-short-secs-equalize_test_with_non_secs": "FSRS-7 default param.",
         "FSRS-7-default-short-secs": "FSRS-7 default param.",
-        "FSRS-7-short-secs-recency-equalize_test_with_non_secs-100epochs": "FSRS-7 recency, 100 epochs",
-        "FSRS-7-short-secs-recency-100epochs": "FSRS-7 recency, 100 epochs",
         "FSRS-6-short": "FSRS-6",
         "FSRS-6-short-secs": "FSRS-6",
         "FSRS-6-short-recency": "FSRS-6 recency",

@@ -49,7 +49,6 @@ Log Loss and RMSE (bins) measure calibration: how well predicted probabilities o
         - FSRS-7 sched. penalties: FSRS-7 with penalties that address 2 issues: extremely short intervals for same-day reviews at high (97-99%) desired retention and massive interval length jumps at low desired retention. They make scheduling based on FSRS-7 more reasonable (from the perspective of an average user) at the cost of making FSRS-7's predictive ability a little worse. In Anki, FSRS-7 should be shipped with both recency weighting and scheduling penalties enabled.
         - FSRS-7 preset: FSRS-7 where different presets have different parameters. If some preset has too few reviews for optimization, user-specific parameters (optimized on all data from this user) are used.
         - FSRS-7 deck: similar to above, but with different parameters for each deck.
-        - FSRS-7 recency, 100 epochs: the same as FSRS-7 recency, but trained for 100 epochs instead of the default 9. Log Loss stops decreasing past ~15 epochs, so the extra optimization time buys almost nothing.
     - FSRS-rs: the Rust port of FSRS-6 with recency weighting. See also: https://github.com/open-spaced-repetition/fsrs-rs
     - HLR: the algorithm proposed by Duolingo. Its full name is Half-Life Regression. For further information, please refer to the [this paper](https://github.com/duolingo/halflife-regression).
     - Ebisu v2: [an algorithm that uses Bayesian statistics](https://fasiha.github.io/ebisu/) to update its estimate of memory half-life after every review.
@@ -104,20 +103,19 @@ For the sake of brevity, the following abbreviations are used in the "Input feat
 | RWKV-Curve | 2762884 | 0.3193±0.0039 | 0.0540±0.0010 | 0.7683±0.0019 | [Yes](#features-note) |
 | GRU | 503 | 0.3328±0.0041 | 0.0549±0.0010 | 0.7324±0.0021 | FIL, G, SR |
 | LSTM | 8869 | 0.3332±0.0041 | 0.05378±0.00094 | 0.7329±0.0020 | FIL, G, SR, AT |
-| FSRS-7 recency, 100 epochs | 34 | 0.3363±0.0042 | 0.05764±0.00096 | 0.7243±0.0021 | FIL, G, SR |
 | MOVING-AVG | 0 | 0.3369±0.0042 | 0.05915±0.00082 | 0.7001±0.0025 | --- |
-| FSRS-7 recency | 34 | 0.3370±0.0042 | 0.0593±0.0010 | 0.7220±0.0021 | FIL, G, SR |
+| FSRS-7 recency | 34 | 0.3383±0.0042 | 0.05821±0.00096 | 0.7205±0.0021 | FIL, G, SR |
 | Logistic Regression | 34 | 0.3393±0.0042 | 0.0604±0.0010 | 0.7108±0.0023 | IL, FIL, G, SR |
-| FSRS-7 sched. penalties | 34 | 0.3400±0.0042 | 0.0635±0.0011 | 0.7171±0.0022 | FIL, G, SR |
-| FSRS-7 | 34 | 0.3401±0.0043 | 0.0634±0.0011 | 0.7167±0.0022 | FIL, G, SR |
-| FSRS-7 preset | 34 | 0.3401±0.0042 | 0.0630±0.0011 | 0.7175±0.0022 | FIL, G, SR |
+| FSRS-7 sched. penalties | 34 | 0.3408±0.0042 | 0.0634±0.0011 | 0.7159±0.0022 | FIL, G, SR |
 | SBD | 7 | 0.3410±0.0042 | 0.06018±0.00097 | 0.7152±0.0021 | FIL, G, SR |
+| FSRS-7 | 34 | 0.3410±0.0042 | 0.0630±0.0011 | 0.7160±0.0022 | FIL, G, SR |
+| FSRS-7 preset | 34 | 0.3435±0.0043 | 0.0624±0.0011 | 0.7145±0.0022 | FIL, G, SR |
 | FSRS-rs | 21 | 0.3443±0.0042 | 0.0635±0.0010 | 0.7074±0.0022 | IL, G, SR |
 | FSRS-6 | 21 | 0.3460±0.0042 | 0.0653±0.0011 | 0.7034±0.0023 | IL, G, SR |
-| FSRS-7 deck | 34 | 0.3489±0.0044 | 0.0719±0.0013 | 0.7104±0.0022 | FIL, G, SR |
 | FSRS-5 | 19 | 0.3561±0.0044 | 0.0742±0.0012 | 0.7010±0.0023 | IL, G, SR |
 | FSRS-7 default param. | 0 | 0.3620±0.0045 | 0.0910±0.0014 | 0.7029±0.0022 | FIL, G, SR |
 | FSRS-4.5 | 17 | 0.3625±0.0045 | 0.0764±0.0013 | 0.6891±0.0023 | IL, G |
+| FSRS-7 deck | 34 | 0.3680±0.0050 | 0.0683±0.0013 | 0.6985±0.0022 | FIL, G, SR |
 | DASH-short | 9 | 0.3681±0.0045 | 0.0858±0.0013 | 0.6225±0.0028 | IL, G, SR |
 | DASH | 9 | 0.3682±0.0045 | 0.0838±0.0013 | 0.6311±0.0026 | IL, G |
 | DASH[MCM] | 9 | 0.3688±0.0045 | 0.0861±0.0014 | 0.6343±0.0026 | IL, G |
@@ -146,18 +144,17 @@ Same-day reviews are used for evaluation. Here the probability of recall is calc
 | RWKV-Curve | 2762884 | 0.2974±0.0037 | 0.05438±0.00081 | 0.7964±0.0017 | [Yes](#features-note) |
 | LSTM | 8869 | 0.3140±0.0039 | 0.05200±0.00076 | 0.7622±0.0019 | FIL, G, SR, AT |
 | GRU | 503 | 0.3141±0.0039 | 0.05357±0.00084 | 0.7606±0.0019 | FIL, G, SR |
-| FSRS-7 recency, 100 epochs | 34 | 0.3177±0.0040 | 0.05605±0.00080 | 0.7533±0.0018 | FIL, G, SR |
-| FSRS-7 recency | 34 | 0.3178±0.0040 | 0.05715±0.00081 | 0.7522±0.0018 | FIL, G, SR |
-| FSRS-7 recency + sched. penalties | 34 | 0.3188±0.0040 | 0.05861±0.00080 | 0.7506±0.0018 | FIL, G, SR |
 | Logistic Regression | 34 | 0.3195±0.0040 | 0.05815±0.00082 | 0.7446±0.0020 | IL, FIL, G, SR |
-| FSRS-7 | 34 | 0.3206±0.0040 | 0.06148±0.00085 | 0.7475±0.0018 | FIL, G, SR |
-| FSRS-7 preset | 34 | 0.3206±0.0040 | 0.06085±0.00085 | 0.7476±0.0019 | FIL, G, SR |
-| FSRS-7 sched. penalties | 34 | 0.3207±0.0040 | 0.06188±0.00084 | 0.7477±0.0018 | FIL, G, SR |
+| FSRS-7 recency | 34 | 0.3202±0.0040 | 0.05737±0.00081 | 0.7490±0.0019 | FIL, G, SR |
+| FSRS-7 recency + sched. penalties | 34 | 0.3206±0.0040 | 0.05853±0.00082 | 0.7480±0.0019 | FIL, G, SR |
 | SBD | 7 | 0.3218±0.0040 | 0.05862±0.00083 | 0.7445±0.0018 | FIL, G, SR |
-| FSRS-7 deck | 34 | 0.3276±0.0041 | 0.0694±0.0010 | 0.7386±0.0019 | FIL, G, SR |
+| FSRS-7 sched. penalties | 34 | 0.3221±0.0040 | 0.06238±0.00085 | 0.7456±0.0019 | FIL, G, SR |
+| FSRS-7 | 34 | 0.3222±0.0040 | 0.06203±0.00086 | 0.7449±0.0019 | FIL, G, SR |
+| FSRS-7 preset | 34 | 0.3256±0.0041 | 0.06152±0.00087 | 0.7421±0.0019 | FIL, G, SR |
 | MOVING-AVG | 0 | 0.3301±0.0043 | 0.0789±0.0010 | 0.7077±0.0024 | --- |
 | FSRS-7 default param. | 0 | 0.3399±0.0040 | 0.0895±0.0010 | 0.7283±0.0019 | FIL, G, SR |
 | DASH[MCM] | 9 | 0.3459±0.0042 | 0.0884±0.0011 | 0.6663±0.0025 | FIL, G, SR |
+| FSRS-7 deck | 34 | 0.3486±0.0045 | 0.0676±0.0010 | 0.7218±0.0020 | FIL, G, SR |
 | DASH | 9 | 0.3487±0.0042 | 0.0885±0.0011 | 0.6533±0.0026 | FIL, G, SR |
 | DASH[ACT-R] | 5 | 0.3763±0.0045 | 0.1161±0.0015 | 0.5576±0.0031 | FIL, G, SR |
 | AVG | 0 | 0.3816±0.0048 | 0.1195±0.0017 | 0.5006±0.0024 | --- |
